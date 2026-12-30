@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Update Password — SavePass</title>
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body class="auth-pending">
+  <main class="auth-wrapper">
+    <section class="auth-card">
+      <header class="auth-header">
+        <a class="brand" href="../">
+          <span class="brand-badge">🔐</span>
+          <span>SavePass</span>
+        </a>
+        <h1>Set New Account Password</h1>
+        <p>Choose a strong new login password for your account</p>
+      </header>
+
+      <div id="error-message" class="alert alert-error" role="alert"></div>
+      <div id="success-message" class="alert alert-success" role="status"></div>
+
+      <form id="update-form" novalidate>
+        <div class="form-group">
+          <label for="new-password">New Password (min. 8 chars)</label>
+          <input type="password" id="new-password" required autocomplete="new-password" placeholder="••••••••" />
+        </div>
+
+        <div class="form-group">
+          <label for="confirm-password">Confirm New Password</label>
+          <input type="password" id="confirm-password" required autocomplete="new-password" placeholder="••••••••" />
+        </div>
+
+        <button type="submit" id="submit-btn" class="btn btn-primary btn-full">Update Password</button>
+      </form>
+
+      <div class="auth-footer">
+        <a href="../login/">Back to Sign In</a>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { routeUrl } from '../js/config.js';
+    import { requireRecoverySession, updateUserPassword } from '../js/auth.js';
+    import { setButtonLoading } from '../js/utils.js';
+
+    requireRecoverySession();
+
+    const errorBox = document.getElementById('error-message');
+    const successBox = document.getElementById('success-message');
+
+    document.getElementById('update-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorBox.classList.remove('visible');
+      successBox.classList.remove('visible');
+
+      const nextPass = document.getElementById('new-password').value;
+      const confirm = document.getElementById('confirm-password').value;
+
+      if (nextPass.length < 8) {
+        errorBox.textContent = 'Password must be at least 8 characters.';
+        errorBox.classList.add('visible');
+        return;
+      }
+      if (nextPass !== confirm) {
+        errorBox.textContent = 'Passwords do not match.';
+        errorBox.classList.add('visible');
+        return;
+      }
+
+      const btn = document.getElementById('submit-btn');
+      setButtonLoading(btn, true, 'Updating...');
+      try {
+        await updateUserPassword(nextPass);
+        successBox.textContent = 'Account password updated! Redirecting to your vault...';
+        successBox.classList.add('visible');
+        setTimeout(() => window.location.replace(routeUrl('dashboard/')), 1200);
+      } catch (err) {
+        errorBox.textContent = err.message || 'Could not update password.';
+        errorBox.classList.add('visible');
+        setButtonLoading(btn, false);
+      }
+    });
+  </script>
+</body>
+</html>

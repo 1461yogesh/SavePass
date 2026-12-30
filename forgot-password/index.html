@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reset Account Password — SavePass</title>
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body class="auth-pending">
+  <main class="auth-wrapper">
+    <section class="auth-card">
+      <header class="auth-header">
+        <a class="brand" href="../">
+          <span class="brand-badge">🔐</span>
+          <span>SavePass</span>
+        </a>
+        <h1>Reset Account Password</h1>
+        <p>We'll email you a link to set a new login password</p>
+      </header>
+
+      <div class="alert alert-warning visible">
+        <strong>Zero-Knowledge Note:</strong> This only resets your <em>account login password</em>.
+        Your master vault passphrase is never stored on the server and cannot be recovered by email.
+      </div>
+
+      <div id="error-message" class="alert alert-error" role="alert"></div>
+      <div id="success-message" class="alert alert-success" role="status"></div>
+
+      <form id="forgot-form" novalidate>
+        <div class="form-group">
+          <label for="email">Account Email</label>
+          <input type="email" id="email" name="email" placeholder="you@example.com" required autocomplete="email" />
+        </div>
+
+        <button type="submit" id="submit-btn" class="btn btn-primary btn-full">Send Reset Link</button>
+      </form>
+
+      <div class="auth-footer">
+        Remembered it? <a href="../login/">Back to Sign In</a>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { redirectIfAuthenticated, sendPasswordReset } from '../js/auth.js';
+    import { setButtonLoading } from '../js/utils.js';
+
+    redirectIfAuthenticated();
+
+    const errorBox = document.getElementById('error-message');
+    const successBox = document.getElementById('success-message');
+
+    document.getElementById('forgot-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorBox.classList.remove('visible');
+      successBox.classList.remove('visible');
+
+      const email = document.getElementById('email').value.trim();
+      if (!email) {
+        errorBox.textContent = 'Please enter your email address.';
+        errorBox.classList.add('visible');
+        return;
+      }
+
+      const btn = document.getElementById('submit-btn');
+      setButtonLoading(btn, true, 'Sending...');
+      try {
+        await sendPasswordReset(email);
+        successBox.textContent = 'If an account exists for that email, a reset link has been sent.';
+        successBox.classList.add('visible');
+        document.getElementById('forgot-form').reset();
+      } catch (err) {
+        errorBox.textContent = err.message || 'Could not send reset email.';
+        errorBox.classList.add('visible');
+      } finally {
+        setButtonLoading(btn, false);
+      }
+    });
+  </script>
+</body>
+</html>

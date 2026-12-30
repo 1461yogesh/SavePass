@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10b981" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="../assets/icon.svg" />
+  <title>Vault — SavePass</title>
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body class="auth-pending">
+  <div id="config-warning" class="config-banner hidden">
+    ⚠️ Supabase is not configured yet. Open <code>js/config.js</code> and add your Supabase URL and Anon Key.
+  </div>
+
+  <!-- ═══ 1. UNLOCK, SETUP, EMERGENCY KIT & RECOVERY GATE ═══ -->
+  <section id="gate-shell" class="auth-wrapper hidden">
+
+    <!-- 1A. First-Time Setup -->
+    <div id="setup-view" class="auth-card auth-card-wide hidden">
+      <header class="auth-header">
+        <div class="brand" style="justify-content:center;">
+          <span class="brand-badge">🛡️</span>
+          <span>SavePass</span>
+        </div>
+        <h1>Create Master Passphrase</h1>
+        <p>Signed in as <strong data-user-email></strong></p>
+      </header>
+
+      <div class="alert alert-info visible">
+        SavePass uses <strong>Key Wrapping</strong>. Right after setup you'll get a one-time <strong>Recovery Key (Emergency Kit)</strong> plus optional Security Questions.
+      </div>
+
+      <div id="setup-error" class="alert alert-error" role="alert"></div>
+
+      <form id="setup-form" novalidate>
+        <div class="form-group">
+          <label for="setup-passphrase">Master Passphrase (min. 12 characters)</label>
+          <div class="input-with-btn">
+            <input type="password" id="setup-passphrase" class="mono" required autocomplete="new-password" placeholder="At least 12 characters" />
+            <button type="button" class="btn btn-secondary btn-sm" data-toggle-input="setup-passphrase">Show</button>
+          </div>
+          <div class="strength-wrap">
+            <div class="strength-track"><div id="setup-strength-bar" class="strength-fill"></div></div>
+            <span id="setup-strength-label" class="strength-label"></span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="setup-confirm">Confirm Master Passphrase</label>
+          <input type="password" id="setup-confirm" class="mono" required autocomplete="new-password" placeholder="Repeat passphrase" />
+        </div>
+
+        <div class="form-group">
+          <label for="setup-hint">Passphrase Hint (optional — never write the passphrase itself)</label>
+          <input type="text" id="setup-hint" placeholder="e.g., First pet + favorite year" />
+        </div>
+
+        <div class="sq-divider">Security Questions Recovery (optional — fill 2 or 3)</div>
+        <p style="font-size:0.8rem;color:var(--text-muted);margin:0 0 12px;">
+          Answers are never stored on the server — used locally via PBKDF2 to lock a recovery copy of your Vault Key.
+        </p>
+
+        <div class="sq-item">
+          <select id="setup-q1">
+            <option value="">Question 1 (optional)</option>
+            <option value="What was the name of your first school?">What was the name of your first school?</option>
+            <option value="In which city were you born?">In which city were you born?</option>
+            <option value="What was your childhood nickname?">What was your childhood nickname?</option>
+            <option value="What is the name of your first pet?">What is the name of your first pet?</option>
+            <option value="What is your favorite childhood movie?">What is your favorite childhood movie?</option>
+          </select>
+          <input type="text" id="setup-a1" placeholder="Answer 1" autocomplete="off" />
+        </div>
+
+        <div class="sq-item">
+          <select id="setup-q2">
+            <option value="">Question 2 (optional)</option>
+            <option value="What is your mother's maiden name?">What is your mother's maiden name?</option>
+            <option value="What street did you grow up on?">What street did you grow up on?</option>
+            <option value="What was your first bike or car?">What was your first bike or car?</option>
+            <option value="Who was your favorite teacher?">Who was your favorite teacher?</option>
+            <option value="What is your favorite food?">What is your favorite food?</option>
+          </select>
+          <input type="text" id="setup-a2" placeholder="Answer 2" autocomplete="off" />
+        </div>
+
+        <div class="sq-item">
+          <select id="setup-q3">
+            <option value="">Question 3 (optional)</option>
+            <option value="What is the name of your best childhood friend?">What is the name of your best childhood friend?</option>
+            <option value="Where did you go on your first trip?">Where did you go on your first trip?</option>
+            <option value="What was your first job or internship?">What was your first job or internship?</option>
+            <option value="What is a memorable year in your life?">What is a memorable year in your life?</option>
+          </select>
+          <input type="text" id="setup-a3" placeholder="Answer 3" autocomplete="off" />
+        </div>
+
+        <button type="submit" id="setup-submit-btn" class="btn btn-primary btn-full btn-lg">Initialize Encrypted Vault</button>
+      </form>
+
+      <div class="auth-footer">
+        <button type="button" class="btn btn-ghost btn-sm" data-signout>Sign Out</button>
+      </div>
+    </div>
+
+    <!-- 1B. One-Time Emergency Kit -->
+    <div id="kit-view" class="auth-card auth-card-wide hidden">
+      <header class="auth-header">
+        <div class="brand" style="justify-content:center;">
+          <span class="brand-badge">🆘</span>
+          <span>Save Your Emergency Kit</span>
+        </div>
+        <h1>Your Recovery Key</h1>
+        <p>Shown <strong>only once</strong>. Store it safely offline.</p>
+      </header>
+
+      <div class="alert alert-warning visible">
+        If you forget your master passphrase, this key lets you recover your vault and set a new passphrase without losing any passwords.
+      </div>
+
+      <div class="recovery-key-box">
+        <div id="kit-key-display" class="recovery-key-code"></div>
+        <div class="recovery-key-actions">
+          <button type="button" id="kit-copy-btn" class="btn btn-secondary btn-sm">📋 Copy Key</button>
+          <button type="button" id="kit-download-btn" class="btn btn-primary btn-sm">⬇️ Download Emergency Kit (.txt)</button>
+        </div>
+      </div>
+
+      <label class="checkbox-row" style="margin:14px 0 18px;">
+        <input type="checkbox" id="kit-confirm-check" />
+        <span>I have copied or downloaded my Recovery Key and stored it safely.</span>
+      </label>
+
+      <button type="button" id="kit-continue-btn" class="btn btn-primary btn-full btn-lg" disabled>Continue to Vault</button>
+    </div>
+
+    <!-- 1C. Returning User Unlock -->
+    <div id="unlock-view" class="auth-card hidden">
+      <header class="auth-header">
+        <div class="brand" style="justify-content:center;">
+          <span class="brand-badge">🔐</span>
+          <span>SavePass</span>
+        </div>
+        <h1>Unlock Your Vault</h1>
+        <p>Signed in as <strong data-user-email></strong></p>
+      </header>
+
+      <div id="unlock-hint-box" class="hint-box hidden"></div>
+      <div id="unlock-error" class="alert alert-error" role="alert"></div>
+
+      <form id="unlock-form" novalidate>
+        <div class="form-group">
+          <label for="unlock-passphrase">Master Passphrase</label>
+          <div class="input-with-btn">
+            <input type="password" id="unlock-passphrase" class="mono" required autocomplete="current-password" placeholder="Enter master passphrase" />
+            <button type="button" class="btn btn-secondary btn-sm" data-toggle-input="unlock-passphrase">Show</button>
+          </div>
+        </div>
+
+        <div class="auth-links-row">
+          <button type="button" id="open-recovery-btn" class="btn btn-ghost btn-sm" style="padding:0;">Forgot Master Passphrase?</button>
+        </div>
+
+        <button type="submit" id="unlock-submit-btn" class="btn btn-primary btn-full btn-lg">Unlock Vault</button>
+      </form>
+
+      <button type="button" id="bio-unlock-btn" class="btn btn-secondary btn-full hidden" style="margin-top:10px;">
+        👆 Unlock with Biometrics / Passkey
+      </button>
+
+      <div class="auth-footer">
+        <button type="button" class="btn btn-ghost btn-sm" data-signout>Sign Out</button>
+      </div>
+    </div>
+
+    <!-- 1D. Forgot Master Passphrase Recovery & Reset -->
+    <div id="recovery-view" class="auth-card auth-card-wide hidden">
+      <header class="auth-header">
+        <div class="brand" style="justify-content:center;">
+          <span class="brand-badge">🛟</span>
+          <span>Vault Recovery</span>
+        </div>
+        <h1>Recover Your Vault</h1>
+        <p>Verify using your Recovery Key or Security Questions to set a new passphrase.</p>
+      </header>
+
+      <div class="recovery-tabs">
+        <button type="button" class="tab-btn active" data-rec-tab="key">Recovery Key</button>
+        <button type="button" class="tab-btn" data-rec-tab="questions">Security Questions</button>
+        <button type="button" class="tab-btn tab-danger" data-rec-tab="reset">Reset Vault</button>
+      </div>
+
+      <div id="recovery-error" class="alert alert-error" role="alert"></div>
+
+      <form id="rec-key-form" novalidate>
+        <div class="form-group">
+          <label for="rec-key-input">Emergency Recovery Key</label>
+          <input type="text" id="rec-key-input" class="mono" placeholder="SP-XXXX-XXXX-XXXX-XXXX-XXXX" required autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="rec-key-newpass">New Master Passphrase (min. 12 chars)</label>
+          <input type="password" id="rec-key-newpass" class="mono" required autocomplete="new-password" placeholder="At least 12 characters" />
+        </div>
+        <div class="form-group">
+          <label for="rec-key-confirmpass">Confirm New Master Passphrase</label>
+          <input type="password" id="rec-key-confirmpass" class="mono" required autocomplete="new-password" placeholder="Repeat new passphrase" />
+        </div>
+        <div class="form-group">
+          <label for="rec-key-hint">New Hint (optional)</label>
+          <input type="text" id="rec-key-hint" placeholder="Optional hint" />
+        </div>
+        <button type="submit" id="rec-key-submit-btn" class="btn btn-primary btn-full btn-lg">Recover &amp; Set New Passphrase</button>
+      </form>
+
+      <form id="rec-sq-form" class="hidden" novalidate>
+        <div id="rec-sq-empty" class="alert alert-info hidden">
+          No Security Questions were configured for this vault. Please use your Recovery Key or reset the vault.
+        </div>
+        <div id="rec-sq-fields"></div>
+        <div id="rec-sq-newpass-wrap">
+          <div class="form-group">
+            <label for="rec-sq-newpass">New Master Passphrase (min. 12 chars)</label>
+            <input type="password" id="rec-sq-newpass" class="mono" required autocomplete="new-password" placeholder="At least 12 characters" />
+          </div>
+          <div class="form-group">
+            <label for="rec-sq-confirmpass">Confirm New Master Passphrase</label>
+            <input type="password" id="rec-sq-confirmpass" class="mono" required autocomplete="new-password" placeholder="Repeat new passphrase" />
+          </div>
+          <div class="form-group">
+            <label for="rec-sq-hint">New Hint (optional)</label>
+            <input type="text" id="rec-sq-hint" placeholder="Optional hint" />
+          </div>
+          <button type="submit" id="rec-sq-submit-btn" class="btn btn-primary btn-full btn-lg">Verify Answers &amp; Reset Passphrase</button>
+        </div>
+      </form>
+
+      <form id="rec-reset-form" class="hidden" novalidate>
+        <div class="alert alert-error visible">
+          <strong>Permanent Action:</strong> Resetting permanently deletes all saved credentials in this account so you can start a fresh vault.
+        </div>
+        <div class="form-group">
+          <label for="rec-reset-confirm">Type <code>RESET</code> to confirm</label>
+          <input type="text" id="rec-reset-confirm" class="mono" placeholder="RESET" autocomplete="off" required />
+        </div>
+        <button type="submit" id="rec-reset-submit-btn" class="btn btn-danger btn-full btn-lg">Permanently Wipe &amp; Reset Vault</button>
+      </form>
+
+      <div class="auth-footer">
+        <button type="button" id="back-to-unlock-btn" class="btn btn-ghost btn-sm">← Back to Unlock</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 2. UNIFIED VAULT, HEALTH & SETTINGS SHELL ═══ -->
+  <div id="vault-shell" class="app-layout hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-badge">🔐</span>
+        <span>SavePass</span>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" id="nav-vault-btn" class="nav-item active"><span>🛡️ Vault</span></button>
+        <button type="button" id="nav-health-btn" class="nav-item"><span>🩺 Security Health</span></button>
+        <button type="button" id="nav-settings-btn" class="nav-item"><span>⚙️ Settings</span></button>
+      </nav>
+
+      <div>
+        <div class="sidebar-section-title">Categories</div>
+        <div id="category-nav" class="sidebar-nav"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="user-chip" data-user-email></div>
+        <button type="button" id="cmd-open-btn" class="btn btn-secondary btn-sm btn-full">⌘ Command <span class="kbd">Ctrl+K</span></button>
+        <button type="button" id="lock-vault-btn" class="btn btn-secondary btn-sm btn-full">🔒 Lock <span class="kbd">Ctrl+L</span></button>
+        <button type="button" class="btn btn-ghost btn-sm btn-full" data-signout>Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <div id="offline-banner" class="offline-banner hidden">
+        📡 Offline Read-Only Mode — showing your locally cached encrypted vault. Changes require an internet connection.
+      </div>
+
+      <!-- VAULT VIEW -->
+      <section id="view-vault">
+        <div class="topbar">
+          <div class="search-box">
+            <input type="text" id="search-input" placeholder="Search titles, usernames, URLs... (Ctrl+K)" />
+          </div>
+          <button type="button" id="add-cred-btn" class="btn btn-primary">+ New Credential</button>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="stat-label">Total Items</div>
+            <div class="stat-value" id="stat-total">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Favorites</div>
+            <div class="stat-value" id="stat-favorites">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">2FA Protected</div>
+            <div class="stat-value" id="stat-2fa">0</div>
+          </div>
+        </div>
+
+        <div class="vault-workspace">
+          <div id="credentials-list" class="credentials-list"></div>
+
+          <aside id="detail-drawer" class="detail-drawer hidden">
+            <div class="detail-header">
+              <div>
+                <h3 id="detail-title"></h3>
+                <span class="badge" id="detail-category"></span>
+              </div>
+              <button type="button" id="detail-close-btn" class="icon-btn" title="Close">✕</button>
+            </div>
+
+            <div class="detail-field">
+              <div class="detail-label">Username / Email</div>
+              <div class="detail-value-row">
+                <span id="detail-username" class="mono"></span>
+                <button type="button" id="detail-copy-user" class="btn btn-secondary btn-sm">Copy</button>
+              </div>
+            </div>
+
+            <div class="detail-field">
+              <div class="detail-label">Password</div>
+              <div class="input-with-btn">
+                <input type="password" id="detail-password" class="mono" readonly />
+                <button type="button" id="detail-toggle-pass" class="btn btn-secondary btn-sm">Show</button>
+                <button type="button" id="detail-copy-pass" class="btn btn-primary btn-sm">Copy</button>
+              </div>
+              <div style="margin-top:8px;">
+                <button type="button" id="detail-check-breach" class="btn btn-ghost btn-sm">🕵️ Check Data Breaches (HIBP)</button>
+                <div id="detail-breach-result" class="breach-result"></div>
+              </div>
+            </div>
+
+            <!-- Live TOTP 2FA Code -->
+            <div id="detail-totp-wrap" class="detail-field hidden">
+              <div class="detail-label">2FA One-Time Code (TOTP)</div>
+              <div class="totp-box">
+                <div class="totp-row">
+                  <div>
+                    <span id="detail-totp-code" class="totp-code">------</span>
+                    <span id="detail-totp-timer" class="totp-timer">30s</span>
+                  </div>
+                  <button type="button" id="detail-copy-totp" class="btn btn-secondary btn-sm">Copy</button>
+                </div>
+                <div class="totp-bar-track"><div id="detail-totp-bar" class="totp-bar-fill"></div></div>
+              </div>
+            </div>
+
+            <div class="detail-field">
+              <div class="detail-label">Website</div>
+              <a id="detail-url" href="#" target="_blank" rel="noopener noreferrer" class="hidden"></a>
+              <span id="detail-url-empty" style="color:var(--text-muted);font-size:0.88rem;">—</span>
+            </div>
+
+            <div class="detail-field">
+              <div class="detail-label">Encrypted Notes</div>
+              <div id="detail-notes" class="detail-notes"></div>
+            </div>
+
+            <div class="detail-footer">
+              <span id="detail-updated" style="font-size:0.78rem;color:var(--text-muted);"></span>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="detail-edit-btn" class="btn btn-secondary btn-sm">Edit</button>
+                <button type="button" id="detail-delete-btn" class="btn btn-danger btn-sm">Delete</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- VAULT HEALTH VIEW -->
+      <section id="view-health" class="hidden">
+        <div class="topbar">
+          <h2 style="margin:0;">Vault Security Health</h2>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="button" id="health-refresh-btn" class="btn btn-secondary">↻ Rescan Vault</button>
+            <button type="button" id="health-breach-btn" class="btn btn-primary">🕵️ Run Breach Audit (HIBP)</button>
+          </div>
+        </div>
+
+        <div class="health-hero">
+          <div id="health-score-ring" class="health-ring">--</div>
+          <div>
+            <h3 id="health-score-title" style="margin:0 0 6px;">Scanning your vault...</h3>
+            <p id="health-score-sub" style="margin:0;color:var(--text-secondary);font-size:0.9rem;">
+              Analyzed locally in memory — no plaintext passwords ever leave your browser.
+            </p>
+          </div>
+        </div>
+
+        <div id="health-breach-status" class="alert alert-info"></div>
+
+        <div class="settings-grid">
+          <div class="settings-card">
+            <h3>⚠️ Weak Passwords (<span id="health-weak-count">0</span>)</h3>
+            <div id="health-weak-list" class="health-list"></div>
+          </div>
+          <div class="settings-card">
+            <h3>♻️ Reused Passwords (<span id="health-reused-count">0</span>)</h3>
+            <div id="health-reused-list" class="health-list"></div>
+          </div>
+          <div class="settings-card">
+            <h3>🕰️ Older Than 90 Days (<span id="health-old-count">0</span>)</h3>
+            <div id="health-old-list" class="health-list"></div>
+          </div>
+          <div class="settings-card">
+            <h3>🚨 Breached Accounts (<span id="health-breach-count">0</span>)</h3>
+            <div id="health-breach-list" class="health-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS VIEW -->
+      <section id="view-settings" class="hidden">
+        <div class="topbar">
+          <h2 style="margin:0;">Settings, Security &amp; Backup</h2>
+        </div>
+
+        <div class="settings-grid">
+          <div class="settings-card">
+            <h3>Account &amp; Security Spec</h3>
+            <div class="meta-row"><span>Signed In As</span><strong data-user-email></strong></div>
+            <div class="meta-row"><span>Account Created</span><span id="settings-created">—</span></div>
+            <div class="meta-row"><span>Encryption</span><span class="mono">AES-256-GCM (Key Wrapped)</span></div>
+            <div class="meta-row"><span>Key Derivation</span><span class="mono">PBKDF2-SHA256 (310k)</span></div>
+            <div class="meta-row"><span>Recovery Key</span><span id="settings-has-recovery">—</span></div>
+            <div class="meta-row"><span>Security Questions</span><span id="settings-has-sq">—</span></div>
+            <div class="meta-row"><span>App Version</span><span id="settings-version" class="mono">v4.0.0</span></div>
+          </div>
+
+          <div class="settings-card">
+            <h3>🎨 Appearance &amp; PWA</h3>
+            <div class="form-group">
+              <label>Theme Mode</label>
+              <div class="theme-pills">
+                <button type="button" class="theme-pill" data-theme-choice="dark">🌙 Dark</button>
+                <button type="button" class="theme-pill" data-theme-choice="light">☀️ Light</button>
+                <button type="button" class="theme-pill" data-theme-choice="cyber">⚡ Cyber</button>
+              </div>
+            </div>
+            <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:10px;">
+              SavePass caches its encrypted shell for offline read-only access. Install it as a native app from your browser menu.
+            </p>
+            <button type="button" id="pwa-install-btn" class="btn btn-primary btn-full hidden">📲 Install SavePass App</button>
+          </div>
+
+          <div class="settings-card">
+            <h3>👆 Biometric / Passkey Unlock</h3>
+            <p id="bio-status-text" style="font-size:0.84rem;color:var(--text-secondary);margin-top:0;">
+              Uses hardware-bound WebAuthn PRF (Fingerprint / Face ID / Windows Hello) on this device only.
+            </p>
+            <form id="bio-enable-form">
+              <div class="form-group">
+                <label for="bio-confirm-pass">Confirm Master Passphrase</label>
+                <input type="password" id="bio-confirm-pass" class="mono" placeholder="Enter passphrase to enable" required />
+              </div>
+              <button type="submit" id="bio-enable-btn" class="btn btn-primary btn-full">Enable Biometric Unlock</button>
+            </form>
+            <button type="button" id="bio-disable-btn" class="btn btn-danger btn-full hidden" style="margin-top:8px;">Disable Biometric Unlock</button>
+          </div>
+
+          <div class="settings-card">
+            <h3>Session Security &amp; Duress Mode</h3>
+            <div class="form-group">
+              <label for="setting-autolock">Auto-Lock After Inactivity</label>
+              <select id="setting-autolock">
+                <option value="60000">1 minute</option>
+                <option value="300000">5 minutes (Recommended)</option>
+                <option value="900000">15 minutes</option>
+                <option value="1800000">30 minutes</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="setting-clipboard">Clipboard Auto-Clear</label>
+              <select id="setting-clipboard">
+                <option value="10000">10 seconds</option>
+                <option value="15000">15 seconds (Recommended)</option>
+                <option value="30000">30 seconds</option>
+                <option value="0">Disabled</option>
+              </select>
+            </div>
+            <form id="duress-form">
+              <div class="form-group">
+                <label for="duress-pass-input">Duress Passphrase (opens decoy empty vault)</label>
+                <input type="password" id="duress-pass-input" class="mono" placeholder="Optional decoy passphrase" autocomplete="new-password" />
+              </div>
+              <button type="submit" id="duress-save-btn" class="btn btn-secondary btn-full">Save Duress Passphrase</button>
+            </form>
+            <button type="button" id="settings-lock-btn" class="btn btn-secondary btn-full" style="margin-top:8px;">🔒 Lock Vault Now</button>
+          </div>
+
+          <div class="settings-card">
+            <h3>🔑 Change Master Passphrase</h3>
+            <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:0;">
+              Re-wraps your existing Vault Key instantly — no passwords are lost or re-encrypted.
+            </p>
+            <form id="change-pass-form">
+              <div class="form-group">
+                <label for="chg-current">Current Master Passphrase</label>
+                <input type="password" id="chg-current" class="mono" required autocomplete="current-password" />
+              </div>
+              <div class="form-group">
+                <label for="chg-new">New Master Passphrase (min. 12 chars)</label>
+                <input type="password" id="chg-new" class="mono" required autocomplete="new-password" />
+              </div>
+              <div class="form-group">
+                <label for="chg-confirm">Confirm New Master Passphrase</label>
+                <input type="password" id="chg-confirm" class="mono" required autocomplete="new-password" />
+              </div>
+              <div class="form-group">
+                <label for="chg-hint">New Hint (optional)</label>
+                <input type="text" id="chg-hint" placeholder="Optional hint" />
+              </div>
+              <button type="submit" id="chg-submit-btn" class="btn btn-primary btn-full">Update Master Passphrase</button>
+            </form>
+          </div>
+
+          <div class="settings-card">
+            <h3>🆘 Regenerate Recovery Key</h3>
+            <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:0;">
+              Lost your Emergency Kit? Enter your current master passphrase to generate a new Recovery Key.
+            </p>
+            <form id="regen-key-form">
+              <div class="form-group">
+                <label for="regen-current">Current Master Passphrase</label>
+                <input type="password" id="regen-current" class="mono" required autocomplete="current-password" />
+              </div>
+              <button type="submit" id="regen-key-btn" class="btn btn-secondary btn-full">Generate New Recovery Key</button>
+            </form>
+          </div>
+
+          <div class="settings-card">
+            <h3>📦 Export Encrypted Backup</h3>
+            <form id="export-form">
+              <div class="form-group">
+                <label for="export-passphrase">Backup Passphrase (min. 8 chars)</label>
+                <input type="password" id="export-passphrase" class="mono" placeholder="Choose a strong backup passphrase" required />
+              </div>
+              <button type="submit" id="export-btn" class="btn btn-primary btn-full">Download .savepass.json</button>
+            </form>
+          </div>
+
+          <div class="settings-card">
+            <h3>📥 Import Encrypted Backup</h3>
+            <form id="import-form">
+              <div class="form-group">
+                <label for="import-file">Backup File (.savepass.json)</label>
+                <input type="file" id="import-file" accept=".json" required />
+              </div>
+              <div class="form-group">
+                <label for="import-passphrase">Backup Passphrase</label>
+                <input type="password" id="import-passphrase" class="mono" placeholder="Enter backup passphrase" required />
+              </div>
+              <button type="submit" id="import-btn" class="btn btn-secondary btn-full">Import Into Vault</button>
+            </form>
+          </div>
+
+          <div class="settings-card settings-card-danger">
+            <h3>⚠️ Danger Zone: Reset Vault</h3>
+            <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:0;">
+              Permanently deletes all saved credentials in this account and resets your vault setup.
+            </p>
+            <form id="settings-reset-form">
+              <div class="form-group">
+                <label for="settings-reset-confirm">Type <code>RESET</code> to confirm</label>
+                <input type="text" id="settings-reset-confirm" class="mono" placeholder="RESET" autocomplete="off" required />
+              </div>
+              <button type="submit" id="settings-reset-btn" class="btn btn-danger btn-full">Wipe &amp; Reset Vault</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ═══ 3. ADD / EDIT CREDENTIAL MODAL ═══ -->
+  <div id="cred-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">New Credential</h3>
+        <button type="button" id="modal-close-btn" class="icon-btn" title="Close">✕</button>
+      </div>
+
+      <form id="cred-form">
+        <div class="form-group">
+          <label for="cred-title-input">Title *</label>
+          <input type="text" id="cred-title-input" placeholder="e.g., GitHub, HDFC NetBanking" required />
+        </div>
+
+        <div class="form-group">
+          <label for="cred-category-input">Category</label>
+          <select id="cred-category-input">
+            <option value="Login">🔑 Login</option>
+            <option value="Banking">🏦 Banking</option>
+            <option value="Card">💳 Card</option>
+            <option value="WiFi">📶 Wi-Fi</option>
+            <option value="API">⚙️ API Key</option>
+            <option value="Note">📝 Secure Note</option>
+            <option value="Other">📦 Other</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="cred-username-input">Username / Email</label>
+          <input type="text" id="cred-username-input" placeholder="user@example.com" />
+        </div>
+
+        <div class="form-group">
+          <label for="cred-password-input">Password / Secret</label>
+          <div class="input-with-btn">
+            <input type="password" id="cred-password-input" class="mono" placeholder="Enter or generate a password" />
+            <button type="button" class="btn btn-secondary btn-sm" data-toggle-input="cred-password-input">Show</button>
+            <button type="button" id="generate-pass-btn" class="btn btn-primary btn-sm">Generate</button>
+          </div>
+          <div class="strength-wrap">
+            <div class="strength-track"><div id="modal-strength-bar" class="strength-fill"></div></div>
+            <span id="modal-strength-label" class="strength-label"></span>
+          </div>
+          <div class="gen-panel">
+            <div style="display:flex;justify-content:space-between;font-size:0.82rem;color:var(--text-secondary);">
+              <span>Generator Length</span>
+              <strong id="gen-length-val">20</strong>
+            </div>
+            <input type="range" id="gen-length" min="8" max="48" value="20" style="width:100%;accent-color:var(--accent);" />
+            <div class="gen-controls">
+              <label class="checkbox-row"><input type="checkbox" id="gen-upper" checked /> A-Z</label>
+              <label class="checkbox-row"><input type="checkbox" id="gen-lower" checked /> a-z</label>
+              <label class="checkbox-row"><input type="checkbox" id="gen-numbers" checked /> 0-9</label>
+              <label class="checkbox-row"><input type="checkbox" id="gen-symbols" checked /> !@#$</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="cred-totp-input">2FA TOTP Secret (optional — Base32 or otpauth:// URI)</label>
+          <input type="text" id="cred-totp-input" class="mono" placeholder="JBSWY3DPEHPK3PXP" autocomplete="off" />
+        </div>
+
+        <div class="form-group">
+          <label for="cred-url-input">Website URL</label>
+          <input type="url" id="cred-url-input" placeholder="https://example.com" />
+        </div>
+
+        <div class="form-group">
+          <label for="cred-notes-input">Notes (encrypted)</label>
+          <textarea id="cred-notes-input" placeholder="Recovery codes, PINs, security questions..."></textarea>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="cred-favorite-input" />
+          <span>Mark as Favorite</span>
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" id="modal-cancel-btn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" id="cred-save-btn" class="btn btn-primary">Encrypt &amp; Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ═══ 4. CTRL+K COMMAND PALETTE ═══ -->
+  <div id="cmd-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="cmd-card">
+      <input type="text" id="cmd-input" class="cmd-input" placeholder="Type a credential or command (e.g., GitHub, Health, Lock, Theme)..." autocomplete="off" />
+      <div id="cmd-results" class="cmd-results"></div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/dashboard.js"></script>
+</body>
+</html>

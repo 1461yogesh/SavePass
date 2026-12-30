@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10b981" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <title>SavePass — Zero-Knowledge Password Manager</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <header class="landing-nav">
+    <a class="brand" href="./">
+      <span class="brand-badge">🔐</span>
+      <span>SavePass</span>
+    </a>
+    <nav class="nav-actions">
+      <a class="btn btn-ghost btn-sm" href="./login/" id="nav-login">Sign In</a>
+      <a class="btn btn-primary btn-sm" href="./signup/" id="nav-primary">Get Started</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-pill">🛡️ AES-256-GCM · PBKDF2 310k · Zero-Knowledge</div>
+      <h1>Your passwords, encrypted before they ever leave your browser.</h1>
+      <p>
+        SavePass encrypts every credential locally with Web Crypto API. Your master passphrase
+        never touches the server, never lives in localStorage, and stays strictly in memory.
+      </p>
+      <div class="hero-cta">
+        <a class="btn btn-primary btn-lg" href="./signup/" id="hero-primary">Create Free Vault</a>
+        <a class="btn btn-secondary btn-lg" href="./login/" id="hero-secondary">Sign In</a>
+      </div>
+    </section>
+
+    <section class="feature-grid">
+      <article class="feature-card">
+        <div>🔒</div>
+        <h3>True Zero-Knowledge</h3>
+        <p>Non-extractable AES-256-GCM key derived via PBKDF2-SHA256 (310,000 iterations) with a random 256-bit salt per user.</p>
+      </article>
+      <article class="feature-card">
+        <div>⚡</div>
+        <h3>Unified Memory-Only Vault</h3>
+        <p>Unlock, browse, generate passwords, and manage settings inside one shell without wiping your in-memory key.</p>
+      </article>
+      <article class="feature-card">
+        <div>🕵️</div>
+        <h3>Breach Check (k-Anonymity)</h3>
+        <p>Check passwords against Have I Been Pwned by sending only the first 5 characters of a SHA-1 hash.</p>
+      </article>
+      <article class="feature-card">
+        <div>📦</div>
+        <h3>Portable Encrypted Backups</h3>
+        <p>Export and import your entire vault with a dedicated backup passphrase — ready for any device or account.</p>
+      </article>
+    </section>
+  </main>
+
+  <script type="module">
+    import { supabase, supabaseConfigured } from './js/supabase.js';
+
+    if (supabaseConfigured) {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session) {
+          document.getElementById('nav-login')?.classList.add('hidden');
+          const navPrimary = document.getElementById('nav-primary');
+          const heroPrimary = document.getElementById('hero-primary');
+          const heroSecondary = document.getElementById('hero-secondary');
+          if (navPrimary) { navPrimary.textContent = 'Open Vault'; navPrimary.href = './dashboard/'; }
+          if (heroPrimary) { heroPrimary.textContent = 'Open My Vault'; heroPrimary.href = './dashboard/'; }
+          if (heroSecondary) { heroSecondary.classList.add('hidden'); }
+        }
+      }).catch(() => {});
+    }
+  </script>
+</body>
+</html>
