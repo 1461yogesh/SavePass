@@ -1,42 +1,49 @@
-# 🔐 SavePass — Zero-Knowledge Password Manager
+![SavePass project banner](assets/project-banner.svg)
 
-> A futuristic, zero-knowledge password manager where every credential, note, and 2FA secret is encrypted client-side in your browser before it ever reaches the server.
+<div align="center">
+  <h1>🔐 SavePass</h1>
+  <p><strong>A zero-knowledge password manager where every credential, note, and 2FA secret is encrypted client-side.</strong></p>
+  <p>
+    <img src="https://img.shields.io/badge/Frontend-HTML%20%7C%20CSS%20%7C%20JavaScript-E34F26?style=for-the-badge" alt="HTML CSS JavaScript" />
+    <img src="https://img.shields.io/badge/Backend-Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase" />
+    <img src="https://img.shields.io/badge/Crypto-Web%20Crypto%20API-6366F1?style=for-the-badge" alt="Web Crypto API" />
+  </p>
+</div>
 
-## 📌 About
+---
 
-**SavePass** is a lightweight, zero-build password manager built with pure **HTML5, CSS3, Vanilla JavaScript (ES Modules)**, the **Web Crypto API**, and **Supabase**. It uses a **unified `/dashboard/` vault shell** so your non-extractable encryption key stays strictly in browser memory across unlocking, browsing, TOTP generation, health audits, and settings — never touching `localStorage`, `sessionStorage`, or the server.
+## About the project
 
-## ✨ Key Features
+**SavePass** is a lightweight, zero-build password manager built with HTML5, CSS3, Vanilla JavaScript (ES Modules), the Web Crypto API, and Supabase. It uses a unified `/dashboard/` vault shell so your non-extractable encryption key stays strictly in browser memory across unlocking, browsing, TOTP generation, health audits, and settings—never touching `localStorage`, `sessionStorage`, or the server.
 
-* **True Zero-Knowledge Key Wrapping:** Random 256-bit Vault Key wrapped independently with PBKDF2-SHA256 (`310,000` iterations) under your Master Passphrase, Recovery Key, and optional Security Questions.
+## Features and modules
 
-* **Account Recovery Without Losing Data:**
+| Module | Purpose |
+|---|---|
+| Zero-knowledge key wrapping | Random 256-bit Vault Key wrapped independently with PBKDF2-SHA256 (`310,000` iterations) |
+| Account recovery | Emergency Recovery Kit (`.txt`), optional 2–3 Security Questions, instant passphrase change, and vault reset |
+| Authentication and routing | Email/Password, Google OAuth, Forgot/Update Password, and clean extensionless routes |
+| Built-in TOTP 2FA | Client-side RFC 6238 HMAC-SHA1 generator for Base32 secrets and `otpauth://` URIs |
+| Biometric unlock | Optional fingerprint, Face ID, or Windows Hello quick-unlock via WebAuthn PRF |
+| Vault health and breach audit | Scans locally for weak, reused, or old passwords plus Have I Been Pwned k-Anonymity checks |
+| Offline PWA and backups | Installable app with encrypted read-only offline cache and portable `.savepass.json` backups |
+| Power-user UX | `Ctrl+K` Command Palette, `Ctrl+L` instant lock, Dark/Light/Cyber themes, Duress Decoy Vault, and clipboard auto-clear |
 
-  * Downloadable one-time **Emergency Recovery Kit** (`.txt`)
+## Technology stack
 
-  * Optional **2–3 Security Questions** recovery (answers never stored on the server)
+| Technology | Role |
+|---|---|
+| HTML5, CSS3, Vanilla JS (ES Modules) | Zero-build frontend and unified vault shell |
+| Web Crypto API | AES-256-GCM encryption, PBKDF2-SHA256 key wrapping, HMAC-SHA1 TOTP |
+| WebAuthn API (PRF) | Hardware-bound biometric quick-unlock |
+| Supabase (Auth + PostgreSQL RLS) | Authentication, Google OAuth, and encrypted vault storage |
+| Have I Been Pwned API | k-Anonymity breach audits (5-char SHA-1 prefix) |
+| PWA Manifest + Service Worker | App shell caching and installability |
+| Git and GitHub | Version control |
 
-  * Instant **Change Master Passphrase** (re-wraps the Vault Key without re-encrypting every item)
+## Security architecture
 
-  * **Regenerate Recovery Key** & last-resort **Reset Vault**
-
-* **Complete Auth & Clean Routing:** Email/Password, **Google OAuth**, Forgot Password, and Update Password with anti-FOUC route guards and subpath-safe extensionless URLs (`/login/`, `/signup/`, `/forgot-password/`, `/update-password/`, `/dashboard/`).
-
-* **Built-in TOTP 2FA Authenticator:** Client-side RFC 6238 HMAC-SHA1 generator supporting Base32 secrets and `otpauth://` URIs with live 6-digit rotating codes and countdown bar.
-
-* **Hardware-Bound Biometric Unlock:** Optional fingerprint / Face ID / Windows Hello quick-unlock via **WebAuthn PRF** (key wrapping stays bound to your device authenticator).
-
-* **Vault Health & Security Score:** Scans your vault locally in memory for weak passwords, reused passwords, entries older than 90 days, and runs **Have I Been Pwned** k-Anonymity breach audits.
-
-* **PWA & Encrypted Offline Read-Only Mode:** Installable app with Service Worker shell caching and an encrypted offline vault cache so you can view passwords even without internet.
-
-* **Power-User UX:** `Ctrl+K` Command Palette, `Ctrl+L` instant lock, **Dark / Light / Cyber** themes, favorites, categories, password generator (rejection sampling), strength meter, **Duress Decoy Vault**, auto-lock timer, and clipboard auto-clear.
-
-* **Portable Encrypted Backups:** Export and import `.savepass.json` backups encrypted with a separate backup passphrase.
-
-## 🔒 Security Architecture
-
-```
+```text
 Master Passphrase / Recovery Key / Security Answers
                 │
                 ▼  PBKDF2-SHA256 (310,000 iterations + 32-byte random salt)
@@ -47,32 +54,15 @@ Master Passphrase / Recovery Key / Security Answers
                 │
                 ▼  AES-256-GCM (unique 12-byte IV per field)
     Encrypted Credentials, Notes & TOTP Secrets  ──►  Supabase PostgreSQL (RLS)
-
 ```
 
-* **Server never sees plaintext:** Passwords, notes, TOTP secrets, and the master passphrase never leave your browser unencrypted.
+- Passwords, notes, TOTP secrets, and the master passphrase never leave your browser unencrypted.
+- PostgreSQL enforces least-privilege RLS (`anon` revoked), pinned `SET search_path = public`, `CHECK` constraints, and append-only `activity_logs`.
+- Client defenses include strict `http:`/`https:` URL filtering, HTML escaping, progressive brute-force cooldown (5s → 80s), PBKDF2 downgrade rejection, and `beforeunload` memory wiping.
 
-* **Hardened PostgreSQL RLS:** Least-privilege grants (`anon` revoked), pinned `SET search_path = public` on `SECURITY DEFINER` triggers, `CHECK` constraints, and append-only `activity_logs`.
+## Project structure
 
-* **Client-side defenses:** Strict `http:`/`https:` URL filtering, HTML escaping, progressive brute-force cooldown (5s → 80s), PBKDF2 downgrade rejection on backup imports, constant-time verifier check, and `beforeunload` memory wiping.
-
-* **Honest security boundary:** No browser app can protect against OS-level malware, compromised extensions, or keyloggers. Keep your device updated and save your Emergency Kit offline.
-
-## 🛠️ Tech Stack
-
-| Layer | Technology | 
-| ----- | ----- | 
-| Frontend | HTML5, CSS3, Vanilla JS (ES Modules) | 
-| Cryptography | Web Crypto API (AES-256-GCM, PBKDF2-SHA256, HMAC-SHA1) | 
-| Biometrics | WebAuthn API (Platform Authenticator + PRF) | 
-| Backend & Auth | Supabase (PostgreSQL, Row Level Security, Email & Google OAuth) | 
-| Breach Detection | Have I Been Pwned API (k-Anonymity, 5-char SHA-1 prefix) | 
-| Offline / Install | PWA Manifest + Service Worker | 
-| Hosting | Netlify / Cloudflare Pages / Vercel / GitHub Pages | 
-
-## 📂 Project Structure
-
-```
+```text
 savepass/
 ├── index.html                  # Landing page
 ├── login/index.html            # Sign In (Email/Password + Google OAuth)
@@ -84,7 +74,7 @@ savepass/
 ├── js/
 │   ├── config.js               # Supabase credentials & subpath-safe routing
 │   ├── supabase.js             # Supabase client initialization
-│   ├── auth.js                 # Auth actions, route guards & profile/reset helpers
+│   ├── auth.js                 # Auth actions, route guards & reset helpers
 │   ├── encryption.js           # AES-256-GCM key wrapping, PBKDF2 & generator
 │   ├── vault.js                # CRUD, TOTP storage, offline cache & Health Score
 │   ├── totp.js                 # RFC 6238 TOTP 2FA generator
@@ -96,67 +86,58 @@ savepass/
 ├── sw.js                       # Service Worker (app shell caching)
 ├── netlify.toml                # Security headers (CSP, X-Frame-Options, etc.)
 └── schema.sql                  # Supabase database schema & RLS policies
-
 ```
 
-## 🚀 Quick Start
+## Run locally
 
-### 1. Set up Supabase
+### 1. Clone the repository
 
-1. Create a free project at [supabase.com](https://www.google.com/search?q=https%3A%2F%2Fsupabase.com).
+```bash
+git clone https://github.com/1461yogesh/SavePass.git
+cd SavePass
+```
 
+### 2. Set up Supabase
+
+1. Create a free project at [Supabase](https://supabase.com/).
 2. Open **SQL Editor**, paste `schema.sql`, and click **Run**.
+3. Open `js/config.js` and replace the placeholders with your **Project URL** and **anon/publishable key**:
 
-### 2. Configure Credentials
-
-Open `js/config.js` and replace the two placeholders with your values from **Supabase Dashboard → Project Settings → API**:
-
-```
+```js
 export const SUPABASE_CONFIG = {
   url: window.SAVEPASS_SUPABASE_URL || 'https://YOUR_PROJECT_ID.supabase.co',
   anonKey: window.SAVEPASS_SUPABASE_ANON_KEY || 'YOUR_SUPABASE_ANON_KEY',
 };
-
 ```
 
-### 3. Configure Auth Redirect URLs & Google OAuth
+### 3. Start a local web server
 
-In **Supabase → Authentication → URL Configuration**:
+**Python**
+```bash
+python -m http.server 5500
+```
 
-* **Site URL:** `https://your-deployed-url`
+Open [http://localhost:5500](http://localhost:5500).
 
-* **Redirect URLs:** Add both:
+## Troubleshooting
 
-  * `https://your-deployed-url/dashboard/`
+| Problem | What to check |
+|---|---|
+| Warning banner about Supabase config | Replace the placeholders in `js/config.js` with your real Project URL and anon key |
+| Google login or reset link fails | Verify `Site URL` and both `/dashboard/` and `/update-password/` Redirect URLs in Supabase |
+| Biometric unlock unavailable | Requires HTTPS and a browser/authenticator supporting WebAuthn PRF |
+| TOTP code shows `INVALID` | Ensure the secret is valid Base32 (`A–Z`, `2–7`) or a full `otpauth://totp/...` URI |
+| Cannot edit in Offline Mode | Offline cache is read-only by design; reconnect to create, edit, or delete items |
 
-  * `https://your-deployed-url/update-password/`
+## Developer and license
 
-*(Optional)* For **Google OAuth** (**Authentication → Providers → Google**), enable Google with your OAuth Client ID & Secret, and add `https://<YOUR_PROJECT_ID>.supabase.co/auth/v1/callback` to your Google Cloud Console Authorized Redirect URIs.
+**Developer:** [Yogesh Kumar](https://github.com/1461yogesh)  
+**Repository:** [1461yogesh/SavePass](https://github.com/1461yogesh/SavePass)  
+**License:** MIT
 
-### 4. Deploy (Free HTTPS)
+---
 
-* **Netlify:** Connect your repo with publish directory `.` (security headers from `netlify.toml` apply automatically).
-
-* **Cloudflare Pages / Vercel / GitHub Pages:** Deploy the root folder directly — no build command needed. Folder routing works at both root domains and `/repo-name/` subpaths.
-
-## 🧰 Troubleshooting
-
-| Problem | What to Check | 
-| ----- | ----- | 
-| Warning banner about Supabase config | Replace the placeholders in `js/config.js` with your real Project URL and anon key. | 
-| Google login or reset link fails | Verify `Site URL` and both `/dashboard/` and `/update-password/` Redirect URLs in Supabase. | 
-| Biometric unlock unavailable | Requires HTTPS and a browser/authenticator supporting WebAuthn PRF (Chrome/Edge/Safari 18+). | 
-| TOTP code shows `INVALID` | Ensure the secret is valid Base32 (`A–Z`, `2–7`) or a full `otpauth://totp/...` URI. | 
-| Cannot edit in Offline Mode | Offline cache is read-only by design; reconnect to create, edit, or delete items. | 
-
-## 👨‍💻 Author
-
-**Yogesh Kumar**
-
-GitHub: [@1461yogesh](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2F1461yogesh)
-
-## 📄 License
-
-MIT License — use freely, build on it, and stay secure.
-
-*Built with zero-knowledge principles. Your secrets stay yours.*
+<div align="center">
+  <strong>SavePass — Zero-Knowledge Security, Zero Build.</strong>
+  <p><sub>Built with zero-knowledge principles. Your secrets stay yours.</sub></p>
+</div>
